@@ -16,9 +16,10 @@
 // Bump history:
 //   v1 — initial ship (commit d143a10)
 //   v2 — pick up id-handling + default fallback + DQ work
-//   v3 — render card due-date/autopay entries in the ledger view (current)
+//   v3 — render card due-date/autopay entries in the ledger view
+//   v4 — macOS system styling; live /app, /retail, /notifications stay off the cache (current)
 
-const CACHE_VERSION = 'theta-shell-v3';
+const CACHE_VERSION = 'theta-shell-v4';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -51,7 +52,10 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/ledger') ||
       url.pathname === '/openapi.json' ||
       url.pathname === '/docs' ||
-      url.pathname === '/healthz') {
+      url.pathname === '/healthz' ||
+      url.pathname === '/app' ||
+      url.pathname.startsWith('/retail') ||
+      url.pathname.startsWith('/notifications')) {
     return;  // let the browser handle it normally
   }
 

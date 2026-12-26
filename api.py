@@ -43,6 +43,7 @@ import sqlite3
 import sys
 import threading
 import types
+import urllib.parse
 from datetime import date, datetime
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -105,6 +106,8 @@ from plaid_client import (  # noqa: E402
     PlaidTimeoutError,
 )
 from plaid_store import PlaidTokenStore  # noqa: E402
+from notifications import NotificationStore  # noqa: E402
+from retail_store import RetailStore  # noqa: E402
 from openapi_spec import build_openapi_spec  # noqa: E402
 
 
@@ -497,6 +500,8 @@ def make_handler(
     plaid_client: PlaidClient | None = None,
     plaid_store: PlaidTokenStore | None = None,
     plaid_user_id: str = "theta-user",
+    notes: NotificationStore | None = None,
+    retail: RetailStore | None = None,
 ):
     class Handler(BaseHTTPRequestHandler):
         server_version = "LedgerAPI/0.1"
@@ -533,6 +538,14 @@ def make_handler(
                 return self._send_bytes(
                     200, _load_static("index.html"), "text/html; charset=utf-8",
                 )
+            if self.path == "/app":
+                return self._send_bytes(
+                    200, _load_static("app.html"), "text/html; charset=utf-8",
+                )
+            if self.path == "/retail":
+                if retail is None:
+                    return self._send_json(503, {"error": "set LEDGER_DB_PATH to enable retail"})
+                return self._send_json(200, retail.snapshot())
             if self.path == "/docs":
                 return self._send_bytes(
                     200, _load_static("swagger.html"), "text/html; charset=utf-8",
@@ -547,6 +560,8 @@ def make_handler(
                 )
             if self.path.startswith("/plaid/"):
                 return self._handle_plaid_get()
+            if self.path.split("?")[0] == "/notifications":
+                return self._handle_notifications()
             if self.path == "/manifest.json":
                 return self._send_bytes(
                     200, _load_static("manifest.json"),
@@ -622,6 +637,38 @@ def make_handler(
                 self._send_json(400, {"error": f"bad json: {e}"})
                 return None
 
+        # ---------- notification queue ----------
+        #
+        #   GET  /notifications[?status=pending]  list
+        #   POST /notifications                   enqueue {task_id, title, body?, payload?, dedupe_key?}
+        #   POST /notifications/claim             take one row (204 if none)
+        #   POST /notifications/<id>/ack          mark it sent
+
+        def _handle_notifications(self) -> None:
+            if notes is None:
+                return self._send_json(503, {"error": "set LEDGER_DB_PATH to enable notifications"})
+            path, _, query = self.path.partition("?")
+            parts = [p for p in path.split("/") if p]
+            if self.command == "GET":
+                status = urllib.parse.parse_qs(query).get("status", [None])[0]
+                return self._send_json(200, notes.list(status))
+            if parts == ["notifications"]:
+                body = self._read_json_body()
+                if body is None:
+                    return
+                try:
+                    nid = notes.enqueue(body)
+                except KeyError as e:
+                    return self._send_json(400, {"error": f"missing {e}"})
+                return self._send_json(201 if nid else 200, {"id": nid, "deduped": nid is None})
+            if parts == ["notifications", "claim"]:
+                row = notes.claim()
+                return self._send_json(200, row) if row else self._send_bytes(204, b"", "application/json")
+            if len(parts) == 3 and parts[2] == "ack" and parts[1].isdigit():
+                ok = notes.ack(int(parts[1]))
+                return self._send_json(200 if ok else 409, {"id": int(parts[1]), "acked": ok})
+            self._send_json(404, {"error": "unknown notifications route"})
+
         def _plaid_unavailable(self) -> bool:
             if plaid_client is None or plaid_store is None:
                 self._send_json(503, {"error": (
@@ -694,6 +741,18 @@ def make_handler(
                 self._plaid_error(e)
 
         def do_POST(self) -> None:  # noqa: N802
+            if self.path.startswith("/notifications"):
+                return self._handle_notifications()
+            if self.path == "/retail/sync":
+                if retail is None:
+                    return self._send_json(503, {"error": "set LEDGER_DB_PATH to enable retail"})
+                body = self._read_json_body()
+                if body is None:
+                    return
+                try:
+                    return self._send_json(200, retail.sync(body))
+                except (KeyError, TypeError) as e:
+                    return self._send_json(400, {"error": f"bad sync body: {e}"})
             if not self.path.startswith("/plaid/"):
                 return self._send_json(404, {"error": "bad route"})
             if self._plaid_unavailable():
@@ -807,7 +866,10 @@ def build_server(host: str = "127.0.0.1", port: int = 8765,
     store = store if store is not None else build_store()
     wallet = wallet if wallet is not None else load_wallet(os.environ.get("WALLET_PATH"))
     plaid_client, plaid_store, plaid_user_id = build_plaid()
-    handler = make_handler(store, wallet, plaid_client, plaid_store, plaid_user_id)
+    db_path = os.environ.get("LEDGER_DB_PATH")
+    notes = NotificationStore(db_path) if db_path else None
+    retail = RetailStore(db_path) if db_path else None
+    handler = make_handler(store, wallet, plaid_client, plaid_store, plaid_user_id, notes, retail)
     server = ThreadingHTTPServer((host, port), handler)
     server.store = store  # type: ignore[attr-defined]
     server.wallet = wallet  # type: ignore[attr-defined]

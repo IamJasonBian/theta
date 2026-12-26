@@ -9,7 +9,8 @@
 <link rel="manifest" href="/manifest.json" />
 <link rel="icon" href="/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/icon.svg" />
-<meta name="theme-color" content="#0f1115" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f6f7" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1e1e20" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="theta" />
@@ -17,19 +18,28 @@
 
 <style>
   :root {
-    --bg: #0f1115; --panel: #161922; --line: #262b38;
-    --fg: #e7e9ee; --mute: #8b93a7; --accent: #7aa2f7;
-    --good: #9ece6a; --bad: #f7768e;
+    color-scheme: light dark;
+    --bg: #f6f6f7; --panel: #ffffff; --line: rgba(0,0,0,.12); --code: rgba(0,0,0,.05);
+    --fg: rgba(0,0,0,.85); --mute: rgba(0,0,0,.55); --accent: #007aff;
+    --good: #248a3d; --bad: #d70015;
     /* safe-area insets for iPhone notch / home indicator */
     --safe-t: env(safe-area-inset-top, 0px);
     --safe-b: env(safe-area-inset-bottom, 0px);
     --safe-l: env(safe-area-inset-left, 0px);
     --safe-r: env(safe-area-inset-right, 0px);
   }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e20; --panel: #2a2a2c; --line: rgba(255,255,255,.12); --code: rgba(255,255,255,.07);
+      --fg: rgba(255,255,255,.88); --mute: rgba(255,255,255,.58); --accent: #0a84ff;
+      --good: #30d158; --bad: #ff453a;
+    }
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { overscroll-behavior-y: contain; }
   body {
-    margin: 0; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    margin: 0; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    -webkit-font-smoothing: antialiased;
     background: var(--bg); color: var(--fg);
     padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
   }
@@ -61,7 +71,7 @@
   }
   input:focus, select:focus { outline: none; border-color: var(--accent); }
   button.submit {
-    background: var(--accent); color: #0f1115; border: 0; padding: 14px 16px;
+    background: var(--accent); color: #fff; border: 0; padding: 14px 16px;
     border-radius: 6px; font: inherit; font-weight: 600; font-size: 16px;
     cursor: pointer; margin-top: 6px; min-height: 48px;
   }
@@ -85,7 +95,8 @@
   details summary .id { color: var(--mute); font-size: 12px; }
   details summary .meta { color: var(--fg); }
   pre {
-    margin: 8px 0 0; padding: 8px; background: #0b0d12;
+    margin: 8px 0 0; padding: 8px; background: var(--code);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     border-radius: 4px; overflow: auto; font-size: 12px;
   }
   .empty { color: var(--mute); font-style: italic; }

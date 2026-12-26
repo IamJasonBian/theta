@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<title>Theta</title>
+<link rel="icon" href="/icon.svg" />
+<style>
+  :root {
+    color-scheme: light dark;
+    --wall: linear-gradient(135deg, #dfe7f2, #efe6ee 55%, #e6ecec);
+    --sidebar: rgba(236, 236, 240, .68);
+    --surface: #ffffff;
+    --window: #f6f6f7;
+    --toolbar: rgba(246, 246, 247, .8);
+    --label: rgba(0, 0, 0, .85);
+    --secondary: rgba(0, 0, 0, .55);
+    --tertiary: rgba(0, 0, 0, .42);
+    --separator: rgba(0, 0, 0, .1);
+    --fill: rgba(0, 0, 0, .05);
+    --accent: #007aff;
+    --on-accent: #fff;
+    --green: #248a3d; --orange: #c93400; --purple: #8944ab; --blue: #0071a4; --gray: #6e6e73;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --wall: linear-gradient(135deg, #1b2230, #271d2b 55%, #1a2526);
+      --sidebar: rgba(44, 44, 48, .62);
+      --surface: #2a2a2c;
+      --window: #1e1e20;
+      --toolbar: rgba(30, 30, 32, .8);
+      --label: rgba(255, 255, 255, .88);
+      --secondary: rgba(255, 255, 255, .58);
+      --tertiary: rgba(255, 255, 255, .45);
+      --separator: rgba(255, 255, 255, .1);
+      --fill: rgba(255, 255, 255, .07);
+      --accent: #0a84ff;
+      --green: #30d158; --orange: #ff9f0a; --purple: #bf5af2; --blue: #64d2ff; --gray: #98989d;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--wall); color: var(--label);
+    font: 13px/1.38 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased; cursor: default; user-select: none;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; }
+  a { color: inherit; text-decoration: none; }
+
+  .window { display: grid; grid-template-columns: 228px minmax(0, 1fr); height: 100%; }
+
+  /* source list */
+  .sidebar {
+    background: var(--sidebar); padding: 18px 10px;
+    -webkit-backdrop-filter: blur(40px) saturate(180%); backdrop-filter: blur(40px) saturate(180%);
+    border-right: 1px solid var(--separator); overflow-y: auto;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; padding: 0 8px 14px; font-size: 14px; font-weight: 600; }
+  .brand img { width: 20px; height: 20px; border-radius: 5px; }
+  .group { padding: 12px 8px 4px; font-size: 11px; font-weight: 600; color: var(--tertiary); }
+  .source {
+    display: flex; align-items: center; gap: 8px; width: 100%; height: 28px;
+    padding: 0 8px; border-radius: 6px; text-align: left;
+  }
+  .source svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
+  .source .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .source .count { color: var(--secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .source:hover { background: var(--fill); }
+  .source[aria-current="true"] { background: var(--accent); color: var(--on-accent); }
+  .source[aria-current="true"] svg, .source[aria-current="true"] .count { color: var(--on-accent); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; margin: 0 4px; flex: none; background: var(--gray); }
+
+  /* content pane */
+  .pane { display: flex; flex-direction: column; min-width: 0; background: var(--window); }
+  .toolbar {
+    display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 8px 20px;
+    background: var(--toolbar); border-bottom: 1px solid var(--separator); flex-wrap: wrap;
+  }
+  .toolbar h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  .spacer { flex: 1; }
+  .sync { display: flex; align-items: center; gap: 6px; color: var(--secondary); font-size: 12px; }
+  .sync i { width: 7px; height: 7px; border-radius: 50%; background: var(--gray); }
+  .sync.ok i { background: var(--green); }
+  .sync.stale i { background: var(--orange); }
+  .segmented { display: inline-flex; background: var(--fill); border-radius: 7px; padding: 2px; }
+  .segmented button { height: 22px; padding: 0 11px; border-radius: 5px; font-size: 12px; }
+  .segmented button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.2); font-weight: 500; }
+
+  .scroll { flex: 1; overflow-y: auto; padding: 18px 20px 32px; }
+  .section { max-width: 920px; margin: 0 auto 20px; }
+  .section h2 { font-size: 12px; font-weight: 600; color: var(--secondary); margin: 0 0 6px 10px; }
+  .list { background: var(--surface); border-radius: 10px; box-shadow: 0 0 0 .5px var(--separator), 0 1px 2px rgba(0,0,0,.05); overflow: hidden; }
+  .row {
+    display: grid; grid-template-columns: 62px 92px minmax(0, 1fr) auto; align-items: center;
+    gap: 10px; min-height: 34px; padding: 6px 12px; position: relative;
+  }
+  .row + .row::before { content: ""; position: absolute; top: 0; left: 12px; right: 0; height: 1px; background: var(--separator); }
+  a.row:hover { background: var(--fill); }
+  .time, .meta { color: var(--secondary); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .times { color: var(--tertiary); margin-left: 6px; font-size: 12px; }
+  .tag { justify-self: start; font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 5px; color: var(--c, var(--gray)); background: color-mix(in srgb, var(--c, var(--gray)) 14%, transparent); }
+  .note { display: block; }
+  .note .body { color: var(--secondary); font-size: 12px; margin-top: 2px; user-select: text; }
+  .note .top { display: flex; align-items: baseline; gap: 10px; }
+  .note .top .title { flex: 1; font-weight: 500; }
+  .empty { max-width: 920px; margin: 70px auto; text-align: center; color: var(--secondary); }
+  .empty b { display: block; font-size: 15px; color: var(--label); font-weight: 600; margin-bottom: 4px; }
+  iframe { flex: 1; width: 100%; border: 0; background: var(--window); }
+
+  @media (max-width: 720px) {
+    .window { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+    .sidebar { display: flex; gap: 4px; padding: 8px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--separator); }
+    .brand, .group { display: none; }
+    .source { width: auto; flex: none; }
+    .row { grid-template-columns: 54px minmax(0, 1fr) auto; }
+    .row .tag { display: none; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .sidebar { background: var(--window); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+</style>
+</head>
+<body>
+<div class="window">
+  <nav class="sidebar" id="sidebar" aria-label="Sources"></nav>
+  <div class="pane">
+    <div class="toolbar">
+      <h1 id="heading">Shopping</h1>
+      <div class="segmented" id="filters" role="group" aria-label="Activity type"></div>
+      <div class="spacer"></div>
+      <div class="sync" id="sync" role="status"><i></i><span>Connecting…</span></div>
+    </div>
+    <div class="scroll" id="content"></div>
+    <iframe id="ledger" title="Ledger" hidden></iframe>
+  </div>
+</div>
+
+<script>
+// Page titles come from retailer sites: everything goes through text nodes, never innerHTML.
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'onclick') n.onclick = v; else if (v !== null && v !== undefined) n.setAttribute(k, v);
+  }
+  n.append(...kids);
+  return n;
+};
+const icon = (d) => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('fill', 'none');
+  s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.3');
+  s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+  s.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', d); s.append(p); return s;
+};
+const ICONS = {
+  shopping: 'M2 3h1.6l1.5 7.5h7L13.6 5H4.2M6 13.2h.01M11.5 13.2h.01',
+  bell: 'M8 2.2a3.7 3.7 0 0 0-3.7 3.7c0 3.6-1.5 5-1.5 5h10.4s-1.5-1.4-1.5-5A3.7 3.7 0 0 0 8 2.2ZM6.7 13.6a1.5 1.5 0 0 0 2.6 0',
+  ledger: 'M3.5 2.5h9v11h-9zM6 5.5h4M6 8h4M6 10.5h2.5',
+  all: 'M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z',
+};
+const KINDS = {
+  purchase: ['Confirmation', 'var(--green)'], cashback: ['Cashback', 'var(--purple)'],
+  checkout: ['Checkout', 'var(--orange)'], cart: ['Cart', 'var(--orange)'],
+  product: ['Product', 'var(--blue)'], search: ['Search', 'var(--gray)'],
+  account: ['Account', 'var(--gray)'], apply: ['Application', 'var(--purple)'],
+  other: ['Page', 'var(--gray)'],
+};
+const APPLY_VALUES = {};              // answers to give on each application, by retailer; kept out of the repo
+const FILTERS = [
+  ['all', 'All', null], ['purchase', 'Confirmations', ['purchase']],
+  ['cart', 'Cart', ['cart', 'checkout']], ['search', 'Searches', ['search']],
+  ['cashback', 'Cashback', ['cashback']], ['apply', 'Applications', ['apply']],
+];
+const state = { view: 'shopping', retailer: null, filter: 'all', retail: null, notes: [], error: false, lastKey: '' };
+
+const tag = (kind) => {
+  const [label, color] = KINDS[kind] || KINDS.other;
+  return el('span', { class: 'tag', style: `--c:${color}` }, label);
+};
+const safeHref = (u) => { try { return new URL(u).protocol === 'https:' ? u : null; } catch { return null; } };
+const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const dayLabel = (d) => {
+  const key = (x) => x.toDateString(), now = new Date(), y = new Date(now - 864e5);
+  if (key(d) === key(now)) return 'Today';
+  if (key(d) === key(y)) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+};
+const pageName = (r) => {
+  const u = new URL(r.url), name = r.title || u.pathname + u.hash;
+  const values = r.kind === 'apply' && APPLY_VALUES[r.retailer];
+  return values ? `${name} — ${values}` : name;
+};
+
+function collapse(visits) {           // repeat loads of one page read as one row
+  const out = [];
+  for (const v of visits) {
+    const last = out[out.length - 1];
+    if (last && last.url === v.url && last.kind === v.kind) last.times += 1;
+    else out.push({ ...v, times: 1 });
+  }
+  return out;
+}
+
+function renderSidebar() {
+  const r = state.retail || { retailers: [], visits: [] };
+  const pending = state.notes.filter((n) => n.status === 'pending').length;
+  const src = (name, iconKey, count, current, onclick) => el('button',
+    { class: 'source', 'aria-current': current ? 'true' : null, onclick },
+    iconKey ? icon(ICONS[iconKey]) : el('span', { class: 'dot' }),
+    el('span', { class: 'name' }, name),
+    el('span', { class: 'count' }, count === null || count === 0 ? '' : String(count)));
+  const go = (view, retailer = null) => () => { state.view = view; state.retailer = retailer; state.lastKey = ''; render(); };
+  document.getElementById('sidebar').replaceChildren(
+    el('div', { class: 'brand' }, el('img', { src: '/icon.svg', alt: '' }), 'Theta'),
+    src('Shopping', 'shopping', null, state.view === 'shopping' && !state.retailer, go('shopping')),
+    src('Notifications', 'bell', pending, state.view === 'notifications', go('notifications')),
+    src('Ledger', 'ledger', null, state.view === 'ledger', go('ledger')),
+    ...(r.retailers.length ? [el('div', { class: 'group' }, 'Retailers')] : []),
+    ...r.retailers.map((x) => src(x.retailer, null, x.visits, state.view === 'shopping' && state.retailer === x.retailer, go('shopping', x.retailer))),
+  );
+}
+
+function renderFilters() {
+  const box = document.getElementById('filters');
+  box.hidden = state.view !== 'shopping';
+  box.style.display = state.view === 'shopping' ? '' : 'none';
+  box.replaceChildren(...FILTERS.map(([id, label]) => el('button', {
+    'aria-pressed': String(state.filter === id),
+    onclick: () => { state.filter = id; state.lastKey = ''; render(); },
+  }, label)));
+}
+
+const empty = (title, text) => el('div', { class: 'empty' }, el('b', {}, title), text);
+
+function shoppingView() {
+  const r = state.retail;
+  if (!r) return [empty(state.error ? 'Can’t reach Theta' : 'Loading…', '')];
+  const match = (x) => !state.retailer || x.retailer === state.retailer;
+  const kinds = FILTERS.find(([id]) => id === state.filter)[2];
+  const tabs = r.tabs.filter(match);
+  const visits = collapse(r.visits.filter((v) => match(v) && (!kinds || kinds.includes(v.kind))));
+  const out = [];
+  if (tabs.length && state.filter === 'all') {
+    out.push(el('div', { class: 'section' }, el('h2', {}, `Open Now (${tabs.length})`),
+      el('div', { class: 'list' }, ...tabs.map((t) => el('a', { class: 'row', href: safeHref(t.url), target: '_blank', rel: 'noopener noreferrer' },
+        el('span', { class: 'time' }, t.active ? 'Active' : 'Open'), tag(t.kind),
+        el('span', { class: 'title' }, pageName(t)), el('span', { class: 'meta' }, t.retailer))))));
+  }
+  const days = new Map();
+  for (const v of visits) {
+    const label = dayLabel(new Date(v.visited_at));
+    if (!days.has(label)) days.set(label, []);
+    days.get(label).push(v);
+  }
+  for (const [label, rows] of days) {
+    out.push(el('div', { class: 'section' }, el('h2', {}, label),
+      el('div', { class: 'list' }, ...rows.map((v) => el('a', { class: 'row', href: safeHref(v.url), target: '_blank', rel: 'noopener noreferrer' },
+        el('span', { class: 'time' }, time(v.visited_at)), tag(v.kind),
+        el('span', { class: 'title' }, pageName(v), ...(v.times > 1 ? [el('span', { class: 'times' }, `×${v.times}`)] : [])),
+        el('span', { class: 'meta' }, v.retailer))))));
+  }
+  return out.length ? out : [empty('Nothing here yet', 'Retailer activity from Chrome shows up here.')];
+}
+
+function notificationsView() {
+  if (!state.notes.length) return [empty('No notifications', state.error ? 'Can’t reach Theta.' : 'You’re all caught up.')];
+  const color = { pending: 'var(--orange)', sending: 'var(--blue)', sent: 'var(--green)' };
+  return [el('div', { class: 'section' }, el('div', { class: 'list' }, ...[...state.notes].reverse().map((n) =>
+    el('div', { class: 'row note' },
+      el('div', { class: 'top' }, el('span', { class: 'title' }, n.title),
+        el('span', { class: 'tag', style: `--c:${color[n.status] || 'var(--gray)'}` }, n.status),
+        el('span', { class: 'meta' }, `${dayLabel(new Date(n.created_at))}, ${time(n.created_at)}`)),
+      el('div', { class: 'body' }, n.body || n.task_id))))) ];
+}
+
+function renderSync() {
+  const box = document.getElementById('sync');
+  const device = state.retail && state.retail.devices[0];
+  let cls = '', text = 'Connecting…';
+  if (state.error) { cls = 'stale'; text = 'Can’t reach Theta'; }
+  else if (state.retail && !device) text = 'Waiting for first sync';
+  else if (device) {
+    const s = Math.max(0, Math.round((Date.now() - new Date(device.synced_at)) / 1000));
+    cls = s > 180 ? 'stale' : 'ok';
+    const ago = s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} hr ago` : `${Math.round(s / 86400)} d ago`;
+    text = `${device.device} synced ${ago}`;
+  }
+  box.className = `sync ${cls}`;
+  box.lastChild.textContent = text;
+}
+
+function render() {
+  renderSidebar(); renderFilters(); renderSync();
+  const content = document.getElementById('content'), frame = document.getElementById('ledger');
+  document.getElementById('heading').textContent =
+    state.view === 'notifications' ? 'Notifications' : state.view === 'ledger' ? 'Ledger' : (state.retailer || 'Shopping');
+  const isLedger = state.view === 'ledger';
+  content.hidden = isLedger; content.style.display = isLedger ? 'none' : '';
+  frame.hidden = !isLedger;
+  if (isLedger) { if (!frame.getAttribute('src')) frame.src = '/'; return; }
+  const key = JSON.stringify([state.view, state.retailer, state.filter, state.error, state.retail && [state.retail.tabs, state.retail.visits], state.notes]);
+  if (key === state.lastKey) return;       // no change: leave the scroll position alone
+  state.lastKey = key;
+  const top = content.scrollTop;
+  content.replaceChildren(...(state.view === 'notifications' ? notificationsView() : shoppingView()));
+  content.scrollTop = top;
+}
+
+async function refresh() {
+  try {
+    const [retail, notes] = await Promise.all([
+      fetch('/retail', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+      fetch('/notifications', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    ]);
+    Object.assign(state, { retail, notes, error: false });
+  } catch { state.error = true; }
+  render();
+}
+refresh();
+setInterval(refresh, 15000);
+</script>
+</body>
+</html>
