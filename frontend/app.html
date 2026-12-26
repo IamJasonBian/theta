@@ -192,7 +192,9 @@ const dayLabel = (d) => {
   return d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 };
 const pageName = (r) => {
-  const u = new URL(r.url), name = r.title || u.pathname + u.hash;
+  let path = r.url;
+  try { const u = new URL(r.url); path = u.pathname + u.hash; } catch { /* keep the raw value */ }
+  const name = r.title || path;
   const values = r.kind === 'apply' && APPLY_VALUES[r.retailer];
   return values ? `${name} — ${values}` : name;
 };
