@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>theta — upload statement</title>
+<link rel="icon" href="data:," />
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f6f7; --panel: #ffffff; --line: rgba(0,0,0,.12); --code: rgba(0,0,0,.05);
+    --fg: rgba(0,0,0,.85); --mute: rgba(0,0,0,.55); --accent: #007aff;
+    --good: #248a3d; --bad: #d70015;
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-l: env(safe-area-inset-left, 0px);
+    --safe-r: env(safe-area-inset-right, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e20; --panel: #2a2a2c; --line: rgba(255,255,255,.12); --code: rgba(255,255,255,.07);
+      --fg: rgba(255,255,255,.88); --mute: rgba(255,255,255,.58); --accent: #0a84ff;
+      --good: #30d158; --bad: #ff453a;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background: var(--bg); color: var(--fg);
+    padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  }
+  header {
+    padding: 16px 24px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: 0.02em; }
+  main { display: grid; grid-template-columns: 420px 1fr; min-height: calc(100vh - 49px); }
+  section.form-panel { border-right: 1px solid var(--line); padding: 20px 24px; }
+  section.preview-panel { padding: 20px 24px; overflow: auto; }
+  form { display: flex; flex-direction: column; gap: 12px; }
+  label { display: flex; flex-direction: column; gap: 4px; color: var(--mute); font-size: 12px; }
+  label.check { flex-direction: row; align-items: center; gap: 8px; min-height: 32px; }
+  input:not([type=checkbox]):not([type=file]) {
+    background: var(--panel); color: var(--fg); border: 1px solid var(--line);
+    padding: 10px 12px; border-radius: 6px; font: inherit;
+    font-size: 16px; min-height: 44px; -webkit-appearance: none; appearance: none;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  #drop {
+    border: 1px dashed var(--line); border-radius: 6px; padding: 24px 12px;
+    background: var(--panel); text-align: center; cursor: pointer;
+  }
+  #drop.over { border-color: var(--accent); }
+  button.submit {
+    background: var(--accent); color: #fff; border: 0; padding: 14px 16px;
+    border-radius: 6px; font: inherit; font-weight: 600; font-size: 16px;
+    cursor: pointer; margin-top: 6px; min-height: 48px;
+  }
+  button.submit:hover { filter: brightness(1.1); }
+  .status { font-size: 12px; margin: 8px 0; min-height: 16px; }
+  .status.ok { color: var(--good); }
+  .status.err { color: var(--bad); }
+  h2 { font-size: 13px; color: var(--mute); text-transform: uppercase;
+       letter-spacing: 0.08em; margin: 0 0 12px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); margin-bottom: 8px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { color: var(--mute); font-size: 12px; font-weight: 600; }
+  td.amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.in td.amount, tr.in td.kind { color: var(--good); }
+  tr.bad td { color: var(--bad); }
+  .doc {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px;
+    background: var(--panel); margin-bottom: 6px;
+  }
+  .doc .meta { color: var(--mute); font-size: 12px; }
+  .empty { color: var(--mute); font-style: italic; }
+  .del {
+    background: transparent; color: var(--bad); border: 1px solid var(--line);
+    padding: 6px 12px; font-size: 12px; border-radius: 4px; cursor: pointer;
+    min-height: 32px;
+  }
+  .del:hover { border-color: var(--bad); }
+  #uploads { margin-top: 24px; }
+  @media (max-width: 768px) {
+    main { grid-template-columns: 1fr; }
+    section.form-panel { border-right: none; border-bottom: 1px solid var(--line); padding: 16px; }
+    section.preview-panel { padding: 16px; }
+    header { padding: 14px 16px; gap: 12px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Upload statement</h1>
+</header>
+
+<main>
+  <section class="form-panel">
+    <form id="form" autocomplete="off">
+      <label id="drop">
+        <span id="file-name">Drop a CSV or XLSX statement here, or choose one</span>
+        <input id="file" type="file" accept=".csv,.xlsx" />
+      </label>
+      <label>document id (reuse it to replace an earlier upload)
+        <input id="doc-id" maxlength="80" required
+               autocapitalize="none" autocorrect="off" spellcheck="false" /></label>
+      <label>card_id <input id="card-id" value="default"
+             autocapitalize="none" autocorrect="off" spellcheck="false" /></label>
+      <label class="check"><input id="invert" type="checkbox" /> charges are positive</label>
+      <button type="submit" class="submit">Upload and preview</button>
+      <div id="status" class="status"></div>
+    </form>
+  </section>
+
+  <section class="preview-panel">
+    <h2>Preview</h2>
+    <div id="preview"></div>
+    <div id="result" class="status"></div>
+    <div id="uploads">
+      <h2>Previous uploads</h2>
+      <div id="documents"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// URLs are relative so the page works behind any host, port or mount.
+const $ = sel => document.querySelector(sel);
+let file = null;
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function show(target, message, kind) {
+  target.textContent = message;
+  target.className = 'status' + (kind ? ' ' + kind : '');
+}
+
+async function api(method, path, body) {
+  const resp = await fetch(path, { method, body });
+  const data = await resp.json();
+  return { ok: resp.ok, status: resp.status, data };
+}
+
+function clearPreview() {
+  $('#preview').replaceChildren(el('p', 'Nothing uploaded yet.', 'empty'));
+  show($('#result'), '');
+}
+
+function pick(chosen) {
+  if (!chosen) return;
+  file = chosen;
+  $('#file-name').textContent = chosen.name;
+  $('#doc-id').value = chosen.name.replace(/\.[^.]*$/, '').toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'statement';
+  clearPreview();
+}
+
+function renderPreview(doc) {
+  if (doc.status === 'failed') {
+    $('#preview').replaceChildren(el('p', doc.error, 'status err'));
+    return;
+  }
+  const table = el('table');
+  const head = table.insertRow();
+  for (const title of ['#', 'date', 'description', 'amount', 'kind', 'account / category']) {
+    head.append(el('th', title));
+  }
+  for (const row of doc.extraction) {
+    const tr = table.insertRow();
+    if (row.error) {
+      tr.className = 'bad';
+      const reason = el('td', `${row.error}: ${row.raw.join(', ')}`);
+      reason.colSpan = 5;
+      tr.append(el('td', row.index), reason);
+      continue;
+    }
+    const b = row.body;
+    const moneyIn = row.kind === 'equity';
+    tr.className = moneyIn ? 'in' : 'out';
+    tr.append(
+      el('td', row.index),
+      el('td', moneyIn ? b.received_on : b.txn_date),
+      el('td', moneyIn ? b.source : b.payee),
+      el('td', (moneyIn ? '+' : '−') + b.amount, 'amount'),
+      el('td', moneyIn ? 'money in (equity)' : 'money out (payment)', 'kind'),
+      el('td', moneyIn ? `Equity:Contributed:${b.source}`
+                       : b.expense_account || 'Expenses:Uncategorized'),
+    );
+  }
+  const good = doc.extraction.filter(r => !r.error).length;
+  const skipped = doc.extraction.length - good;
+  const apply = el('button', `Apply ${good} entries to ledger`, 'submit');
+  apply.type = 'button';
+  apply.disabled = good === 0;
+  apply.addEventListener('click', () => applyDocument(doc, apply));
+  $('#preview').replaceChildren(
+    table,
+    el('p', `${doc.id} v${doc.version}, ${doc.status}` +
+            (skipped ? `, ${skipped} row(s) with errors will be skipped` : ''), 'status'),
+    apply,
+  );
+}
+
+async function applyDocument(doc, button) {
+  button.disabled = true;
+  show($('#result'), 'Applying…');
+  try {
+    const { ok, status, data } = await api(
+      'POST', `documents/${encodeURIComponent(doc.id)}/apply`,
+      JSON.stringify({ version: doc.version }));
+    if (status === 409) {
+      show($('#result'), 'This document changed since the preview. Upload it again.', 'err');
+    } else if (!ok) {
+      show($('#result'), data.error, 'err');
+    } else {
+      const failed = data.errors.map(e => `row ${e.index}: ${e.error}`).join('; ');
+      show($('#result'), `Applied ${data.applied}, removed ${data.removed}.` +
+           (failed ? ` Failed: ${failed}` : ''), failed ? 'err' : 'ok');
+    }
+  } catch (e) {
+    show($('#result'), `Apply failed: ${e.message}`, 'err');
+  }
+  button.disabled = false;
+  refresh();
+}
+
+async function removeDocument(id) {
+  if (!confirm(`Remove ${id} and the ledger entries it applied?`)) return;
+  const { ok, data } = await api('DELETE', `documents/${encodeURIComponent(id)}`);
+  if (ok) clearPreview();
+  show($('#result'), ok ? `Removed ${id} and ${data.removed} ledger entries.` : data.error,
+       ok ? 'ok' : 'err');
+  refresh();
+}
+
+async function refresh() {
+  const { ok, data } = await api('GET', 'documents');
+  if (!ok) {
+    $('#documents').replaceChildren(el('p', data.error, 'status err'));
+    return;
+  }
+  const items = data.map(doc => {
+    const item = el('div', undefined, 'doc');
+    const info = el('div', `${doc.id} `);
+    info.append(el('span', `${doc.filename} · ${doc.status} · ${doc.row_count} rows, ` +
+                   `${doc.error_count} errors`, 'meta'));
+    const remove = el('button', 'remove', 'del');
+    remove.type = 'button';
+    remove.addEventListener('click', () => removeDocument(doc.id));
+    item.append(info, remove);
+    return item;
+  });
+  $('#documents').replaceChildren(...(items.length ? items : [el('p', 'none', 'empty')]));
+}
+
+$('#file').addEventListener('change', e => pick(e.target.files[0]));
+for (const type of ['dragover', 'dragleave', 'drop']) {
+  $('#drop').addEventListener(type, e => {
+    e.preventDefault();
+    $('#drop').classList.toggle('over', type === 'dragover');
+    if (type === 'drop') pick(e.dataTransfer.files[0]);
+  });
+}
+for (const id of ['#doc-id', '#card-id', '#invert']) {
+  $(id).addEventListener('input', clearPreview);
+}
+
+$('#form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!file) return show($('#status'), 'Choose a file first.', 'err');
+  if (file.size > 10 * 1024 * 1024) return show($('#status'), 'File is larger than 10 MB.', 'err');
+  const query = new URLSearchParams({
+    filename: file.name,
+    card_id: $('#card-id').value.trim() || 'default',
+    invert: $('#invert').checked ? '1' : '0',
+  });
+  clearPreview();
+  show($('#status'), 'Uploading…');
+  try {
+    const { ok, data } = await api(
+      'PUT', `documents/${encodeURIComponent($('#doc-id').value)}?${query}`, file);
+    if (!ok) return show($('#status'), data.error, 'err');
+    renderPreview(data);
+    show($('#status'), data.status === 'failed' ? data.error : 'Uploaded.',
+         data.status === 'failed' ? 'err' : 'ok');
+    refresh();
+  } catch (err) {
+    show($('#status'), `Upload failed: ${err.message}`, 'err');
+  }
+});
+
+clearPreview();
+refresh();
+</script>
+</body>
+</html>
