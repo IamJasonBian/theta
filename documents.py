@@ -109,6 +109,11 @@ class DocumentStore:
         """Store why extraction failed. Returns False if the document has moved on."""
         return self._fenced_update(doc_id, version, status=FAILED, error=error)
 
+    def record_intended(self, doc_id: str, version: int,
+                        keys: list[list[str]]) -> bool:
+        """Store the ledger keys that may exist. Returns False if the document has moved on."""
+        return self._fenced_update(doc_id, version, applied=json.dumps(keys))
+
     def record_applied(self, doc_id: str, version: int,
                        applied: list[list[str]]) -> bool:
         """Store the ledger keys written. Returns False if the document has moved on."""

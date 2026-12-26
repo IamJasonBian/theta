@@ -169,6 +169,12 @@ def make_handler(docs: DocumentStore, ledger: LedgerClient):
                 return self._send_json(409, {"error": "stale version", "version": doc["version"]})
             applied: list[list[str]] = []
             errors: list[dict[str, Any]] = []
+            intended = list(doc["applied"])
+            for row in doc["extraction"]:
+                key = [row["kind"], row["entry_id"]]
+                if not row["error"] and key not in intended:
+                    intended.append(key)
+            docs.record_intended(doc_id, version, intended)
             try:
                 for row in doc["extraction"]:
                     if row["error"]:

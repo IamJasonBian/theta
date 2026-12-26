@@ -232,13 +232,13 @@ def test_rejected_row_is_reported_and_the_rest_apply(stack):
     assert stack.ids() == ["c-0002"]
 
 
-def test_theta_down_records_nothing_and_retry_converges(stack):
+def test_theta_down_stays_unapplied_and_retry_converges(stack):
     stack.call("PUT", "/documents/j?filename=j.csv", SIGNED_CSV)
     stack.theta_down()
     status, body = stack.call("POST", "/documents/j/apply", {"version": 1})
     assert status == 502 and body["error"].startswith("theta:")
     doc = stack.call("GET", "/documents/j")[1]
-    assert (doc["status"], doc["applied"]) == ("extracted", [])
+    assert (doc["status"], len(doc["applied"])) == ("extracted", 3)
 
     stack.theta_up()
     assert stack.call("POST", "/documents/j/apply", {"version": 1})[1]["applied"] == 3
@@ -248,6 +248,45 @@ def test_theta_down_records_nothing_and_retry_converges(stack):
     assert stack.call("GET", "/documents/j")[1]["status"] == "applied"
     stack.theta_up()
     assert stack.call("DELETE", "/documents/j") == (200, {"deleted": True, "removed": 3})
+
+
+def _fail_put(stack, monkeypatch, entry_id):
+    put = stack.store.put
+
+    def flaky(kind, eid, value):
+        if eid == entry_id:
+            raise OSError("disk full")
+        put(kind, eid, value)
+
+    monkeypatch.setattr(stack.store, "put", flaky)
+
+
+def test_delete_after_partial_apply_removes_written_rows(stack, monkeypatch):
+    stack.call("PUT", "/documents/j?filename=j.csv", SIGNED_CSV)
+    _fail_put(stack, monkeypatch, "j-0003")
+    assert stack.call("POST", "/documents/j/apply", {"version": 1})[0] == 502
+    assert stack.ids() == ["j-0001", "j-0002"]
+    assert stack.call("GET", "/documents/j")[1]["status"] == "extracted"
+
+    assert stack.call("DELETE", "/documents/j") == (200, {"deleted": True, "removed": 2})
+    assert stack.ids() == []
+
+
+def test_partial_apply_retry_and_shorter_reupload_converge(stack, monkeypatch):
+    stack.call("PUT", "/documents/j?filename=j.csv", SIGNED_CSV)
+    _fail_put(stack, monkeypatch, "j-0003")
+    assert stack.call("POST", "/documents/j/apply", {"version": 1})[0] == 502
+    shorter = b"".join(SIGNED_CSV.splitlines(True)[:2])
+    stack.call("PUT", "/documents/j?filename=j.csv", shorter)
+    assert stack.call("POST", "/documents/j/apply", {"version": 2})[1]["removed"] == 1
+    assert stack.ids() == ["j-0001"]
+
+    stack.call("PUT", "/documents/j?filename=j.csv", SIGNED_CSV)
+    assert stack.call("POST", "/documents/j/apply", {"version": 3})[0] == 502
+    monkeypatch.undo()
+    assert stack.call("POST", "/documents/j/apply", {"version": 3}) == (
+        200, {"applied": 3, "removed": 0, "errors": [], "version": 3})
+    assert stack.ids() == ["j-0001", "j-0002", "j-0003"]
 
 
 def test_theta_5xx_keeps_previously_applied_entries(tmp_path):
@@ -276,7 +315,8 @@ def test_theta_5xx_keeps_previously_applied_entries(tmp_path):
     try:
         assert _call(service.server_port, "POST", "/documents/j/apply", {"version": 1})[0] == 502
         assert seen == ["PUT"]
-        assert docs.get("j")["applied"] == [["payment", "j-0001"]]
+        assert docs.get("j")["applied"] == [
+            ["payment", "j-0001"], ["equity", "j-0002"], ["payment", "j-0003"]]
     finally:
         _stop(service)
         _stop(theta)
