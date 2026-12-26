@@ -19,9 +19,9 @@ Observed shape (2026-11-06)::
    "currentBillingSummary": {"accountBalance": 0, "lastPaymentAmount": 0,
                              "minPaymentDueAmount": 0, "openToBuyAmount": 0}}
 
-The payload has no due date when the balance is $0, so a zero balance is
-skipped, and a non-zero balance needs a due date from the payload or from
-``--due-date``.
+The payload has no due date when the balance is $0, so a zero balance
+deletes the card's debt entry, and a non-zero balance needs a due date from
+the payload or from ``--due-date``.
 """
 
 from __future__ import annotations
@@ -39,6 +39,11 @@ sys.path.insert(0, _ROOT)
 from client import LedgerClient  # noqa: E402
 
 _DUE_KEYS = ("paymentDueDate", "dueDate", "nextPaymentDueDate")
+
+
+def debt_id(payload: dict[str, Any]) -> str:
+    """Return the ledger debt id for the card in a banklinkinfo payload."""
+    return f"bestbuy-card-{payload['accountNumber4']}"
 
 
 def normalize_bestbuy_card(
@@ -66,7 +71,7 @@ def normalize_bestbuy_card(
     if not due:
         raise ValueError(f"balance {balance} but no due date; pass --due-date")
     return {
-        "id": f"bestbuy-card-{payload['accountNumber4']}",
+        "id": debt_id(payload),
         "creditor": "My Best Buy Credit Card",
         "principal": str(balance),
         "due_date": str(due)[:10],
@@ -86,12 +91,14 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
 
     raw = sys.stdin.read() if a.file == "-" else open(a.file).read()
-    row = normalize_bestbuy_card(json.loads(raw), today=date.today(), due_date=a.due_date)
-    if row is None:
-        print("balance $0 and no due date: nothing to sync")
-        return 0
+    payload = json.loads(raw)
+    row = normalize_bestbuy_card(payload, today=date.today(), due_date=a.due_date)
     if a.dry_run:
-        print(json.dumps(row, indent=2))
+        print(json.dumps(row, indent=2) if row else f"balance $0: would delete {debt_id(payload)}")
+        return 0
+    if row is None:
+        removed = LedgerClient(a.theta).delete("debt", debt_id(payload))
+        print(f"balance $0: {'deleted' if removed else 'no'} debt {debt_id(payload)}")
         return 0
     rec = LedgerClient(a.theta).put("debt", row["id"], row)
     print(json.dumps(rec.data, indent=2, default=str))
